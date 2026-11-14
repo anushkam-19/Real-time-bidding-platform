@@ -63,7 +63,7 @@ after(async () => {
   await pool.end();
 });
 
-test('requires a dedicated TEST_DATABASE_URL containing test in the database name', { skip: !!safeTestDb }, () => {
+if (!safeTestDb) test('requires a dedicated TEST_DATABASE_URL containing test in the database name', () => {
   assert.ok(true, 'Set TEST_DATABASE_URL to run PostgreSQL integration tests.');
 });
 

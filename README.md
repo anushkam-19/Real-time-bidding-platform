@@ -13,8 +13,10 @@ A learning and demonstration auction app built with React, Express, Socket.IO, a
 ## Requirements
 
 - Node.js 20 or newer
-- PostgreSQL 14 or newer
+- PostgreSQL 14 or newer for a persistent local installation
 - npm
+
+For a quick disposable demo, run `npm install` and then `npm run demo`. This starts an embedded PostgreSQL server, creates the schema and demo accounts, and launches both app servers. Open <http://localhost:5173>. Press Ctrl+C to stop; demo data is deleted. The embedded server comes from the open-source `embedded-postgres` package and runs locally, without an external database account.
 
 ## Setup
 
@@ -78,7 +80,7 @@ npx tsc --noEmit -p client/tsconfig.json
 npm test
 ```
 
-The PostgreSQL integration suite needs a **separate test database** whose name contains `test`. For example, create `rtb_test`, then set `TEST_DATABASE_URL` before running `npm test`. The suite applies the schema and truncates its tables, so never point it at a database with data you need. Without `TEST_DATABASE_URL`, the integration cases are explicitly skipped and validation tests still run.
+`npm test` creates a disposable embedded PostgreSQL database, runs the full suite, and removes the database afterward. No external account or database setup is required for tests. `npm run test:unit` runs the underlying suite directly; its database integration cases need a **separate test database** whose name contains `test`. The suite applies the schema and truncates its tables, so never point it at a database with data you need.
 
 PowerShell example:
 
