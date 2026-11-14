@@ -1,0 +1,105 @@
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { io } from 'socket.io-client';
+import { api, dateTime, remaining, usd, type Auction, type Bid, type BidEvent, type User } from './api';
+
+const AuthContext = createContext<{ user: User | null; setUser: (user: User | null) => void; loading: boolean }>({ user: null, setUser: () => {}, loading: true });
+const useAuth = () => useContext(AuthContext);
+
+function Notice({ children, kind = 'error' }: { children: ReactNode; kind?: 'error' | 'success' }) { return <div className={`notice ${kind}`} role="status">{children}</div>; }
+function Empty({ title, detail, action }: { title: string; detail: string; action?: ReactNode }) { return <div className="empty"><span className="empty-icon">◇</span><h3>{title}</h3><p>{detail}</p>{action}</div>; }
+
+function Shell({ children }: { children: ReactNode }) {
+  const { user, setUser } = useAuth();
+  const navigate = useNavigate();
+  async function logout() { await api('/auth/logout', { method: 'POST' }); setUser(null); navigate('/'); }
+  return <><header className="site-header"><div className="nav-wrap"><Link className="brand" to="/"><span className="brand-mark">g<span>.</span></span><span>going, going</span></Link><nav><NavLink to="/">Explore</NavLink>{user && <NavLink to="/my">My activity</NavLink>}{user && <NavLink to="/create">Sell an item</NavLink>}</nav><div className="account">{user ? <><span className="hello">Hi, {user.name.split(' ')[0]}</span><button className="text-button" onClick={logout}>Log out</button></> : <><Link className="text-link" to="/login">Log in</Link><Link className="button small" to="/register">Sign up</Link></>}</div></div></header><main>{children}</main><footer><div className="footer-wrap"><strong>going, going<span className="accent">.</span></strong><span>Demo marketplace · USD · No payments or shipping</span></div></footer></>;
+}
+
+function AuctionCard({ auction }: { auction: Auction }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  return <Link to={`/auctions/${auction.id}`} className="card"><div className="card-image"><img src={auction.imageUrl} alt={auction.title} loading="lazy" onError={e => { e.currentTarget.style.opacity = '0'; }} /><span className={`badge ${auction.status === 'closed' || new Date(auction.endsAt).getTime() <= now ? 'closed' : ''}`}>{auction.status === 'closed' || new Date(auction.endsAt).getTime() <= now ? 'Closed' : 'Live auction'}</span></div><div className="card-content"><div className="card-kicker">BY {auction.sellerName.toUpperCase()}</div><h3>{auction.title}</h3><div className="card-bottom"><div><span className="muted-label">{auction.currentHighestBidCents == null ? 'STARTING PRICE' : 'CURRENT BID'}</span><strong>{usd(auction.currentHighestBidCents ?? auction.startingPriceCents)}</strong></div><span className="time-left">{remaining(auction.endsAt, now)}</span></div></div></Link>;
+}
+
+function Listing({ scope = 'active' }: { scope?: 'active' | 'all' | 'mine' | 'bids' }) {
+  const [auctions, setAuctions] = useState<Auction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => { setLoading(true); api<{ auctions: Auction[] }>(`/auctions?scope=${scope}`).then(data => setAuctions(data.auctions)).catch(e => setError(e.message)).finally(() => setLoading(false)); }, [scope]);
+  return <>{error && <Notice>{error}</Notice>}{loading ? <div className="loading">Loading auctions…</div> : auctions.length ? <div className="auction-grid">{auctions.map(a => <AuctionCard key={a.id} auction={a} />)}</div> : <Empty title="Nothing here yet" detail={scope === 'active' ? 'Check back soon for new auctions.' : 'Your auctions will appear here when you get started.'} action={scope === 'mine' ? <Link className="button" to="/create">Create an auction</Link> : null} />}</>;
+}
+
+function Home() {
+  const [view, setView] = useState<'active' | 'all'>('active');
+  return <><section className="hero"><div className="hero-inner"><div className="eyebrow"><span className="live-dot"/> THE THRILL OF THE FIND</div><h1>Find it. Love it.<br/><em>Bid on it.</em></h1><p>Discover one of a kind pieces and follow every bid as it happens.</p><Link className="button light" to="/register">Join the auction <span>↗</span></Link><div className="hero-ornament" aria-hidden="true">g.</div></div></section><section className="content-section"><div className="section-heading"><div><span className="section-overline">THE MARKETPLACE</span><h2>Explore auctions</h2></div><div className="segmented"><button className={view === 'active' ? 'selected' : ''} onClick={() => setView('active')}>Live now</button><button className={view === 'all' ? 'selected' : ''} onClick={() => setView('all')}>All auctions</button></div></div><Listing scope={view}/></section></>;
+}
+
+function AuthPage({ mode }: { mode: 'login' | 'register' }) {
+  const navigate = useNavigate(); const { setUser } = useAuth();
+  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setError(''); setBusy(true);
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    try { const data = await api<{ user: User }>(`/auth/${mode}`, { method: 'POST', body: JSON.stringify(values) }); setUser(data.user); navigate('/'); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return <section className="form-page"><div className="form-panel"><span className="section-overline">{mode === 'login' ? 'WELCOME BACK' : 'JOIN THE ROOM'}</span><h1>{mode === 'login' ? 'Log in.' : 'Make it yours.'}</h1><p>{mode === 'login' ? 'Your next find is waiting.' : 'Create an account to sell and bid live.'}</p>{error && <Notice>{error}</Notice>}<form onSubmit={submit}>{mode === 'register' && <label>Full name<input name="name" required maxLength={80} autoComplete="name" placeholder="Your name"/></label>}<label>Email address<input name="email" type="email" required autoComplete="email" placeholder="you@example.com"/></label><label>Password<input name="password" type="password" required minLength={mode === 'register' ? 8 : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="At least 8 characters"/></label><button className="button wide" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'} <span>↗</span></button></form><p className="form-switch">{mode === 'login' ? <>New here? <Link to="/register">Create an account</Link></> : <>Already a member? <Link to="/login">Log in</Link></>}</p></div></section>;
+}
+
+function CreateAuction() {
+  const { user, loading } = useAuth(); const navigate = useNavigate();
+  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  if (loading) return <div className="loading">Loading…</div>;
+  if (!user) return <section className="content-section"><Empty title="Log in to sell" detail="An account is required to create an auction." action={<Link className="button" to="/login">Log in</Link>}/></section>;
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setError(''); setBusy(true);
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    const endsAt = new Date(String(values.endsAt)).toISOString();
+    try { const result = await api<{ id: string }>('/auctions', { method: 'POST', body: JSON.stringify({ ...values, endsAt }) }); navigate(`/auctions/${result.id}`); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return <section className="content-section narrow"><Link className="back-link" to="/">← Back to auctions</Link><span className="section-overline">SELL SOMETHING SPECIAL</span><h1 className="page-title">Create an auction</h1><p className="page-intro">Give buyers the details they need. Your auction goes live as soon as you create it.</p>{error && <Notice>{error}</Notice>}<form className="create-form" onSubmit={submit}><label>Item title<input name="title" required maxLength={120} placeholder="e.g. Vintage film camera"/></label><label>Description<textarea name="description" required maxLength={5000} rows={5} placeholder="What makes this item special?"/></label><label>Image URL<input name="imageUrl" type="url" required placeholder="https://example.com/item.jpg"/></label><div className="form-row"><label>Starting price (USD)<input name="startingPrice" type="number" min="0.01" max="90000000000" step="0.01" required placeholder="75.00"/></label><label>Minimum increment (USD)<input name="minimumIncrement" type="number" min="0.01" max="90000000000" step="0.01" required placeholder="5.00"/></label></div><label>Closing date and time<input name="endsAt" type="datetime-local" required min={new Date(Date.now() + 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0,16)}/></label><button className="button" disabled={busy}>{busy ? 'Creating…' : 'Start auction'} <span>↗</span></button></form></section>;
+}
+
+function Detail() {
+  const { id } = useParams(); const { user } = useAuth();
+  const [auction, setAuction] = useState<Auction | null>(null); const [bids, setBids] = useState<Bid[]>([]);
+  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [message, setMessage] = useState('');
+  const [amount, setAmount] = useState(''); const [busy, setBusy] = useState(false); const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  useEffect(() => {
+    let live = true;
+    const refresh = async () => { try { const data = await api<{ auction: Auction; bids: Bid[] }>(`/auctions/${id}`); if (live) { setAuction(previous => previous?.id === data.auction.id && (previous.currentHighestBidCents ?? 0) > (data.auction.currentHighestBidCents ?? 0) ? { ...data.auction, currentHighestBidCents: previous.currentHighestBidCents, minimumNextBidCents: previous.minimumNextBidCents, highestBidderId: previous.highestBidderId } : data.auction); setBids(previous => [...new Map([...data.bids, ...previous].map(bid => [bid.id, bid])).values()].sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)))); setError(''); } } catch (e) { if (live) setError((e as Error).message); } finally { if (live) setLoading(false); } };
+    refresh();
+    const socket = io({ autoConnect: false });
+    socket.on('connect', () => { socket.emit('auction:join', id); refresh(); });
+    socket.on('bid:accepted', (event: BidEvent) => { if (String(event.auctionId) !== id) return; setAuction(a => a && event.currentHighestBidCents > (a.currentHighestBidCents ?? 0) ? { ...a, currentHighestBidCents: event.currentHighestBidCents, minimumNextBidCents: event.minimumNextBidCents, highestBidderId: event.bid.bidderId } : a); setBids(items => items.some(b => b.id === event.bid.id) ? items : [event.bid, ...items].sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)))); });
+    socket.on('auction:closed', (event: { auctionId: string }) => { if (String(event.auctionId) === id) refresh(); });
+    socket.connect();
+    return () => { live = false; socket.emit('auction:leave', id); socket.disconnect(); };
+  }, [id]);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setMessage(''); setError(''); setBusy(true);
+    try { const event = await api<BidEvent>(`/auctions/${id}/bids`, { method: 'POST', body: JSON.stringify({ amount, requestId: crypto.randomUUID() }) }); setAuction(a => a && event.currentHighestBidCents > (a.currentHighestBidCents ?? 0) ? { ...a, currentHighestBidCents: event.currentHighestBidCents, minimumNextBidCents: event.minimumNextBidCents, highestBidderId: event.bid.bidderId } : a); setBids(items => items.some(b => b.id === event.bid.id) ? items : [event.bid, ...items].sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)))); setMessage('Your bid was accepted.'); setAmount(''); }
+    catch (e) { setError((e as Error).message); const data = await api<{ auction: Auction; bids: Bid[] }>(`/auctions/${id}`).catch(() => null); if (data) { setAuction(previous => previous && (previous.currentHighestBidCents ?? 0) > (data.auction.currentHighestBidCents ?? 0) ? { ...data.auction, currentHighestBidCents: previous.currentHighestBidCents, minimumNextBidCents: previous.minimumNextBidCents, highestBidderId: previous.highestBidderId } : data.auction); setBids(previous => [...new Map([...data.bids, ...previous].map(bid => [bid.id, bid])).values()].sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)))); } }
+    finally { setBusy(false); }
+  }
+  if (loading) return <div className="loading">Loading auction…</div>;
+  if (!auction) return <section className="content-section"><Notice>{error || 'Auction not found.'}</Notice></section>;
+  const closed = auction.status === 'closed' || new Date(auction.endsAt).getTime() <= now;
+  return <section className="content-section detail-section"><Link className="back-link" to="/">← Back to auctions</Link><div className="detail-grid"><div><div className="detail-image"><img src={auction.imageUrl} alt={auction.title}/></div><div className="item-description"><span className="section-overline">ABOUT THIS ITEM</span><p>{auction.description}</p></div></div><div className="detail-info"><span className="section-overline">AUCTION #{auction.id} · BY {auction.sellerName.toUpperCase()}</span><h1>{auction.title}</h1><div className="detail-meta"><span className={`status-pill ${closed ? 'is-closed' : ''}`}>{closed ? 'Closed' : 'Live auction'}</span><span>{closed ? 'Ended' : 'Ends'} {dateTime(auction.endsAt)}</span></div><div className="price-panel"><div className="price-top"><span>{auction.currentHighestBidCents == null ? 'STARTING PRICE' : 'CURRENT HIGHEST BID'}</span><span className="countdown">{remaining(auction.endsAt, now)}</span></div><div className="big-price">{usd(auction.currentHighestBidCents ?? auction.startingPriceCents)}</div><div className="price-rule"/><div className="next-bid">Minimum next bid <strong>{usd(auction.minimumNextBidCents)}</strong></div></div>{closed ? <div className="result-panel"><strong>Auction ended</strong><p>{auction.winnerName ? `Winner: ${auction.winnerName}` : 'No bids were placed. There is no winner.'}</p></div> : !user ? <div className="result-panel"><strong>Want to join the bidding?</strong><p><Link to="/login">Log in</Link> or <Link to="/register">create an account</Link> to place a bid.</p></div> : String(user.id) === String(auction.sellerId) ? <div className="result-panel"><strong>Your auction is live</strong><p>Watch bids arrive here. Sellers cannot bid on their own items.</p></div> : <form className="bid-form" onSubmit={submit}><label>Your bid (USD)<div className="bid-input-wrap"><span>$</span><input type="number" min={(auction.minimumNextBidCents / 100).toFixed(2)} step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} placeholder={(auction.minimumNextBidCents / 100).toFixed(2)}/></div></label><button className="button wide" disabled={busy}>{busy ? 'Submitting…' : 'Place bid'} <span>↗</span></button><small>Bids are final for this demo. No payment is collected.</small></form>}{message && <Notice kind="success">{message}</Notice>}{error && <Notice>{error}</Notice>}<div className="history"><div className="history-head"><span className="section-overline">THE ACTION</span><h2>Bid history <span>{bids.length}</span></h2></div>{bids.length ? <ol>{bids.map((bid, index) => <li key={bid.id}><div className="bid-avatar">{bid.bidderName[0]}</div><div><strong>{bid.bidderName}</strong><small>{dateTime(bid.createdAt)}</small></div><strong className="bid-value">{usd(bid.amountCents)}</strong>{index === 0 && <span className="leading-tag">LEADING</span>}</li>)}</ol> : <p className="no-bids">No bids yet. Be the first to bid.</p>}</div></div></div></section>;
+}
+
+function MyActivity() {
+  const { user, loading } = useAuth(); const [tab, setTab] = useState<'mine' | 'bids'>('mine');
+  if (loading) return <div className="loading">Loading…</div>;
+  if (!user) return <section className="content-section"><Empty title="Log in to see your activity" detail="Your created auctions and bids will appear here." action={<Link className="button" to="/login">Log in</Link>}/></section>;
+  return <section className="content-section"><span className="section-overline">YOUR MARKETPLACE</span><div className="section-heading"><h1 className="page-title">My activity</h1><Link className="button" to="/create">Sell an item ↗</Link></div><div className="tabs"><button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>Created by me</button><button className={tab === 'bids' ? 'active' : ''} onClick={() => setTab('bids')}>Auctions I bid on</button></div><Listing scope={tab}/></section>;
+}
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null); const [loading, setLoading] = useState(true);
+  useEffect(() => { api<{ user: User | null }>('/auth/me').then(data => setUser(data.user)).finally(() => setLoading(false)); }, []);
+  return <AuthContext.Provider value={{ user, setUser, loading }}><Shell><Routes><Route path="/" element={<Home/>}/><Route path="/login" element={<AuthPage mode="login"/>}/><Route path="/register" element={<AuthPage mode="register"/>}/><Route path="/create" element={<CreateAuction/>}/><Route path="/auctions/:id" element={<Detail/>}/><Route path="/my" element={<MyActivity/>}/><Route path="*" element={<section className="content-section"><Empty title="Page not found" detail="That page doesn't exist." action={<Link className="button" to="/">Explore auctions</Link>}/></section>}/></Routes></Shell></AuthContext.Provider>;
+}

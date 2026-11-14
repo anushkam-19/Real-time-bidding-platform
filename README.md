@@ -1,0 +1,99 @@
+# Going, Going — Real-Time Bidding Platform
+
+A learning and demonstration auction app built with React, Express, Socket.IO, and PostgreSQL. Prices are in **USD**. The app does not collect payments or arrange shipping.
+
+## What it does
+
+- Visitors browse active and closed auctions, including bid history and winners.
+- Registered users create auctions and bid on other users' active auctions.
+- Accepted bids appear live in every browser viewing the auction.
+- Closed auctions reject bids and show the highest bidder, or no winner if there were no bids.
+- Browser reconnects fetch the saved auction state over HTTP.
+
+## Requirements
+
+- Node.js 20 or newer
+- PostgreSQL 14 or newer
+- npm
+
+## Setup
+
+1. Create a local database, for example with `createdb rtb_demo`, or in `psql`:
+
+   ```sql
+   CREATE DATABASE rtb_demo;
+   ```
+
+2. Copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` to your PostgreSQL connection string and replace `JWT_SECRET` with a long random string. The Vite dev server proxies API and Socket.IO traffic to port 3001.
+3. From the repository root, run:
+
+   ```bash
+   npm install
+   npm run db:setup
+   npm run db:seed
+   npm run dev
+   ```
+
+4. Open <http://localhost:5173>. The API runs on <http://localhost:3001>.
+
+On Windows PowerShell with script execution disabled, use `npm.cmd` instead of `npm`.
+
+### Demo accounts
+
+After `npm run db:seed`, all three accounts use password `DemoPass123!`:
+
+| Role | Email |
+| --- | --- |
+| Seller | `ava@example.com` |
+| Bidder | `ben@example.com` |
+| Bidder | `cara@example.com` |
+
+Seed creates a sample auction owned by Ava. Re-running the seed does not duplicate that auction. Change the demo passwords for any non-local deployment.
+
+## Architecture
+
+```text
+client/                 React, TypeScript, Vite, responsive UI
+server/src/app.js       Express routes and error handling
+server/src/auth.js      Password hashing and signed HTTP-only session cookie
+server/src/auctions.js  Auction queries, closing, transactional bidding
+server/src/index.js     HTTP server, Socket.IO rooms, closing worker
+server/schema.sql       PostgreSQL tables and indexes
+server/test/            Validation and PostgreSQL/Socket.IO integration tests
+```
+
+The backend stores money as integer cents (`BIGINT`) and validates decimal input before conversion. API responses expose safe integer cents; the UI formats them as USD. This avoids floating-point decisions when comparing bids.
+
+Each bid transaction locks its auction row with `SELECT ... FOR UPDATE`. After acquiring the lock, it reads the **database server clock**, checks the closing time, seller restriction, duplicate request ID, and minimum amount, then inserts the bid and updates the auction's highest bid in the same transaction. A competing bid waits for the first transaction and validates against the newly committed price. Socket.IO emits `bid:accepted` only after commit. `requestId` prevents an accidental retry from being accepted twice.
+
+The auction's highest bidder is updated with each accepted bid and becomes the winner when the auction closes. A one-second background worker persists closed status and emits `auction:closed`. Reads also compute effective status from the database clock, and detail reads persist closure if the worker is late. Bid requests independently check the clock under the row lock, so a late worker cannot allow late bids.
+
+The auction detail page joins `auction:<id>`. It applies live events to the price and bid history. On every socket connection, including a reconnect, it fetches the latest persisted state from the API. Socket messages are never the permanent record.
+
+## Run checks
+
+```bash
+npm run build
+npx tsc --noEmit -p client/tsconfig.json
+npm test
+```
+
+The PostgreSQL integration suite needs a **separate test database** whose name contains `test`. For example, create `rtb_test`, then set `TEST_DATABASE_URL` before running `npm test`. The suite applies the schema and truncates its tables, so never point it at a database with data you need. Without `TEST_DATABASE_URL`, the integration cases are explicitly skipped and validation tests still run.
+
+PowerShell example:
+
+```powershell
+$env:TEST_DATABASE_URL = 'postgres://postgres:postgres@localhost:5432/rtb_test'
+npm.cmd test
+```
+
+The integration suite covers the first bid, a low bid, seller bidding, duplicate requests, auction expiry and winner selection, near-simultaneous bids, two socket viewers, and reconnecting from saved state.
+
+## Short demo script
+
+1. Run the app and open the sample auction in two browser windows. Log in as Ben in one window and Cara in the other.
+2. Bid **$75.00** as Ben. Both windows should show the new price, **$80.00** minimum next bid, and Ben in the history without refreshing.
+3. Try **$79.00** as Cara. The server rejects it and explains the current minimum. Bid **$80.00** and see both windows update.
+4. Create a short-lived auction to demonstrate closing. When its countdown ends, both viewers see it close. A later bid is rejected, and the highest bidder is shown as winner. An auction with no bids shows no winner.
+
+For a fast scripted closing demo in a local database, you can move an auction's `ends_at` into the past with SQL; the next worker tick or detail request will close it.
