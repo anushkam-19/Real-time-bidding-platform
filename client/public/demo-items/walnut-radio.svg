@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of Walnut Mantel Radio">
+    <defs><linearGradient id="background" x2="1" y2="1"><stop stop-color="#edddc5"/><stop offset="1" stop-color="#bd8b60"/></linearGradient></defs>
+    <rect width="800" height="560" fill="url(#background)"/>
+    <circle cx="680" cy="85" r="165" fill="#fff" opacity=".16"/><circle cx="105" cy="440" r="130" fill="#fff" opacity=".13"/>
+    <rect x="26" y="24" width="748" height="512" rx="18" fill="none" stroke="#41342e" opacity=".35" stroke-width="2"/>
+    <text x="54" y="65" font-family="Arial,sans-serif" font-size="17" font-weight="bold" letter-spacing="4" fill="#41342e">GOING, GOING · DEMO</text>
+    <g><rect x="230" y="163" width="340" height="205" rx="35" fill="#bd8b60" stroke="#41342e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><rect x="260" y="189" width="205" height="142" rx="15" fill="none" stroke="#41342e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M285 211v98M320 211v98M355 211v98M390 211v98M425 211v98" stroke="#41342e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><circle cx="510" cy="235" r="27" fill="#41342e"/><circle cx="510" cy="310" r="19" fill="#41342e"/><path d="M260 368v25M540 368v25" stroke="#41342e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text x="54" y="476" font-family="Georgia,serif" font-size="37" fill="#41342e">Walnut Mantel Radio</text>
+    <text x="55" y="510" font-family="Arial,sans-serif" font-size="15" letter-spacing="3" fill="#41342e">VINTAGE INSPIRED · FICTIONAL ITEM</text>
+  </svg>

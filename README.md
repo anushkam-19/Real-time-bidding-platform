@@ -9,6 +9,7 @@ A learning and demonstration auction app built with React, Express, Socket.IO, a
 - Accepted bids appear live in every browser viewing the auction.
 - Closed auctions reject bids and show the highest bidder, or no winner if there were no bids.
 - Browser reconnects fetch the saved auction state over HTTP.
+- The catalog contains 20 clearly fictional listings with original SVG illustrations. It does not use web photos, brands, provenance claims, or real items for sale.
 
 ## Requirements
 
@@ -19,6 +20,8 @@ A learning and demonstration auction app built with React, Express, Socket.IO, a
 For a quick disposable demo, run `npm install` and then `npm run demo`. This starts an embedded PostgreSQL server, creates the schema and demo accounts, and launches both app servers. Open the local URL printed by the command. Press Ctrl+C to stop. Normal shutdown removes the demo data; if the process is killed abruptly, `npm run demo:clean` removes stale demo clusters, and the next demo launch also cleans them. The embedded server comes from the open-source `embedded-postgres` package and runs locally, without an external database account.
 
 For a **persistent local app**, run `npm run dev:persistent` instead and open the URL it prints. It chooses free local ports, so it can run alongside another development server. It keeps PostgreSQL data in the ignored `.local-postgres/dev` directory. Account and auction data survives restarts. The database password and session signing secret are generated on first run and stored in ignored `.local-postgres/dev-config.json`. Do not delete these files if you want to keep the local database and existing sessions.
+
+Both local demo commands add the 20 sample listings automatically. The catalog seed is idempotent: restarting does not duplicate them or reset accepted bids. To add the fictional catalog to a separately configured PostgreSQL database after `db:setup`, run `npm run db:catalog`. It creates a demo seller account with an unknown random password and no login access. `npm run db:seed` is a separate local-only command for the three known-password demo accounts and one camera listing.
 
 When someone registers, the server writes their name, normalized email, a bcrypt password hash, and the legal version they accepted to the PostgreSQL `users` table. The plaintext password is never stored. Their browser receives an HTTP-only signed session cookie backed by a revocable database session. Bid and auction records are stored in PostgreSQL. Uploaded images are stored under `.local-postgres/uploads` in persistent local mode. For a deployed app, records go to the PostgreSQL database specified by `DATABASE_URL` and images to the configured `UPLOAD_DIR`.
 
@@ -52,6 +55,7 @@ Sign in to that account and open **Operator** in the navigation. Other accounts 
    npm install
    npm run db:setup
    npm run db:seed
+   npm run db:catalog
    npm run dev
    ```
 
@@ -69,7 +73,7 @@ After `npm run db:seed`, all three accounts use password `DemoPass123!`:
 | Bidder | `ben@example.com` |
 | Bidder | `cara@example.com` |
 
-Seed creates a sample auction owned by Ava. Re-running the seed does not duplicate that auction. Change the demo passwords for any non-local deployment.
+The local-only account seed creates a sample auction owned by Ava. Re-running it does not duplicate that auction. Do not run known-password demo accounts on a public deployment; use `db:catalog` for the fictional listings instead.
 
 ## Architecture
 
@@ -80,6 +84,8 @@ server/src/auth.js      Password hashing, revocable sessions, legal acceptance
 server/src/auctions.js  Auction queries, closing, transactional bidding
 server/src/account.js   Account export and deletion
 server/src/images.js    Same-origin image uploads
+server/src/demo-catalog.js  Fictional catalog data
+server/src/seed-catalog.js  Idempotent catalog seed
 server/src/operator.js  Private account overview
 server/src/index.js     HTTP server, Socket.IO rooms, closing worker
 server/schema.sql       PostgreSQL tables and indexes

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of Brass Starwheel Compass">
+    <defs><linearGradient id="background" x2="1" y2="1"><stop stop-color="#e6d7b6"/><stop offset="1" stop-color="#d9b56d"/></linearGradient></defs>
+    <rect width="800" height="560" fill="url(#background)"/>
+    <circle cx="680" cy="85" r="165" fill="#fff" opacity=".16"/><circle cx="105" cy="440" r="130" fill="#fff" opacity=".13"/>
+    <rect x="26" y="24" width="748" height="512" rx="18" fill="none" stroke="#263c40" opacity=".35" stroke-width="2"/>
+    <text x="54" y="65" font-family="Arial,sans-serif" font-size="17" font-weight="bold" letter-spacing="4" fill="#263c40">GOING, GOING · DEMO</text>
+    <g><circle cx="400" cy="255" r="127" fill="#d9b56d" stroke="#263c40" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><circle cx="400" cy="255" r="95" fill="none" stroke="#263c40" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M400 105v30M400 375v30M250 255h30M520 255h30" stroke="#263c40" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M400 147l30 78 80 30-80 30-30 78-30-78-80-30 80-30z" fill="#263c40"/><circle cx="400" cy="255" r="17" fill="#d9b56d"/></g>
+    <text x="54" y="476" font-family="Georgia,serif" font-size="37" fill="#263c40">Brass Starwheel Compass</text>
+    <text x="55" y="510" font-family="Arial,sans-serif" font-size="15" letter-spacing="3" fill="#263c40">CURIOSITIES · FICTIONAL ITEM</text>
+  </svg>

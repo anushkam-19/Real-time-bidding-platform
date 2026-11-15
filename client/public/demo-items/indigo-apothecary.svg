@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of Indigo Apothecary Bottle">
+    <defs><linearGradient id="background" x2="1" y2="1"><stop stop-color="#dcecf0"/><stop offset="1" stop-color="#7db3c4"/></linearGradient></defs>
+    <rect width="800" height="560" fill="url(#background)"/>
+    <circle cx="680" cy="85" r="165" fill="#fff" opacity=".16"/><circle cx="105" cy="440" r="130" fill="#fff" opacity=".13"/>
+    <rect x="26" y="24" width="748" height="512" rx="18" fill="none" stroke="#203f55" opacity=".35" stroke-width="2"/>
+    <text x="54" y="65" font-family="Arial,sans-serif" font-size="17" font-weight="bold" letter-spacing="4" fill="#203f55">GOING, GOING · DEMO</text>
+    <g><path d="M365 122h70v44l-13 13v28c75 28 94 65 94 131v29c0 27-18 43-45 43H329c-27 0-45-16-45-43v-29c0-66 19-103 94-131v-28l-13-13z" fill="#7db3c4" stroke="#203f55" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M355 122h90M310 330h180M345 365h110" stroke="#203f55" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M373 91h54v31h-54z" fill="#203f55"/></g>
+    <text x="54" y="476" font-family="Georgia,serif" font-size="37" fill="#203f55">Indigo Apothecary Bottle</text>
+    <text x="55" y="510" font-family="Arial,sans-serif" font-size="15" letter-spacing="3" fill="#203f55">VINTAGE INSPIRED · FICTIONAL ITEM</text>
+  </svg>

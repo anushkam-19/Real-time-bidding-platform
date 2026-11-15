@@ -12,7 +12,7 @@ const auctionSelect = `
 export function serializeAuction(row) {
   return {
     id: row.id, sellerId: row.seller_id, sellerName: row.seller_name,
-    title: row.title, description: row.description,
+    title: row.title, description: row.description, isDemo: Boolean(row.demo_key),
     imageUrl: row.image_url.startsWith('/') ? row.image_url : '/removed.svg',
     startingPriceCents: Number(row.starting_price_cents),
     minimumIncrementCents: Number(row.minimum_increment_cents),

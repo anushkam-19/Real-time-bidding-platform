@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of Copper Hearth Kettle">
+    <defs><linearGradient id="background" x2="1" y2="1"><stop stop-color="#eddbc1"/><stop offset="1" stop-color="#c17d54"/></linearGradient></defs>
+    <rect width="800" height="560" fill="url(#background)"/>
+    <circle cx="680" cy="85" r="165" fill="#fff" opacity=".16"/><circle cx="105" cy="440" r="130" fill="#fff" opacity=".13"/>
+    <rect x="26" y="24" width="748" height="512" rx="18" fill="none" stroke="#4a382e" opacity=".35" stroke-width="2"/>
+    <text x="54" y="65" font-family="Arial,sans-serif" font-size="17" font-weight="bold" letter-spacing="4" fill="#4a382e">GOING, GOING · DEMO</text>
+    <g><path d="M265 271q3-102 135-102t135 102l-24 104H289z" fill="#c17d54" stroke="#4a382e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M365 169v-28h70v28M338 140h124M532 243q85-15 88 36l-86 15M265 250q-89-65-96 28 5 45 96 41" fill="none" stroke="#4a382e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M280 375h240" stroke="#4a382e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text x="54" y="476" font-family="Georgia,serif" font-size="37" fill="#4a382e">Copper Hearth Kettle</text>
+    <text x="55" y="510" font-family="Arial,sans-serif" font-size="15" letter-spacing="3" fill="#4a382e">VINTAGE INSPIRED · FICTIONAL ITEM</text>
+  </svg>

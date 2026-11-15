@@ -17,7 +17,8 @@
     "demo:clean": "node scripts/cleanup-demo.js",
     "dev:persistent": "node scripts/demo.js --persistent",
     "db:setup": "npm run db:setup -w server",
-    "db:seed": "npm run db:seed -w server"
+    "db:seed": "npm run db:seed -w server",
+    "db:catalog": "npm run db:catalog -w server"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",

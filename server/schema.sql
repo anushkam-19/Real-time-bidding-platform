@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   accepted_legal_at TIMESTAMPTZ,
   deleted_at TIMESTAMPTZ,
   last_login_at TIMESTAMPTZ,
+  is_demo BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 
@@ -14,6 +15,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS accepted_legal_version TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS accepted_legal_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS sessions (
   id UUID PRIMARY KEY,
@@ -45,8 +47,12 @@ CREATE TABLE IF NOT EXISTS auctions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
   ends_at TIMESTAMPTZ NOT NULL,
   closed_at TIMESTAMPTZ,
+  demo_key TEXT,
   CHECK ((current_highest_bid_cents IS NULL) = (highest_bidder_id IS NULL))
 );
+
+ALTER TABLE auctions ADD COLUMN IF NOT EXISTS demo_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS auctions_demo_key_idx ON auctions (demo_key);
 
 CREATE TABLE IF NOT EXISTS bids (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

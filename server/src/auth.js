@@ -39,7 +39,7 @@ export async function currentUser(req, _res, next) {
       if (payload?.jti) {
         const { rows } = await pool.query(`SELECT u.id,u.name,u.email,u.accepted_legal_version AS "acceptedLegalVersion" FROM users u
           JOIN sessions s ON s.user_id=u.id WHERE u.id=$1 AND s.id=$2
-          AND s.expires_at > clock_timestamp() AND u.deleted_at IS NULL`,
+          AND s.expires_at > clock_timestamp() AND u.deleted_at IS NULL AND u.is_demo=FALSE`,
           [payload.id, payload.jti]);
         req.user = rows[0] ? publicUser(rows[0]) : null;
       }
@@ -91,7 +91,7 @@ export function authRoutes(app) {
   app.post('/api/auth/login', async (req, res, next) => {
     try {
       const email = String(req.body.email ?? '').trim().toLowerCase();
-      const { rows } = await pool.query('SELECT id,name,email,password_hash,accepted_legal_version AS "acceptedLegalVersion" FROM users WHERE email=$1 AND deleted_at IS NULL', [email]);
+      const { rows } = await pool.query('SELECT id,name,email,password_hash,accepted_legal_version AS "acceptedLegalVersion" FROM users WHERE email=$1 AND deleted_at IS NULL AND is_demo=FALSE', [email]);
       const user = rows[0];
       const matches = await bcrypt.compare(String(req.body.password ?? ''), user?.password_hash || dummyHash);
       if (!user || !matches) throw new HttpError(401, 'Invalid email or password.');

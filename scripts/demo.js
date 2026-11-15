@@ -127,6 +127,7 @@ try {
   if (!exists.rowCount) await database.createDatabase('rtb_demo');
   await runOnce(path.join(root, 'server', 'src', 'setup.js'));
   if (!exists.rowCount) await runOnce(path.join(root, 'server', 'src', 'seed.js'));
+  await runOnce(path.join(root, 'server', 'src', 'seed-catalog.js'));
   const api = run(path.join(root, 'server', 'src', 'index.js'), path.join(root, 'server'), true);
   const web = spawn(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(webPort), '--strictPort'],
     { cwd: path.join(root, 'client'), env, stdio: 'inherit' });

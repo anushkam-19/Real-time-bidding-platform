@@ -1,6 +1,6 @@
 export type User = { id: string; name: string; email: string; acceptedLegalVersion: string | null; isOperator: boolean };
 export type Auction = {
-  id: string; sellerId: string; sellerName: string; title: string; description: string; imageUrl: string;
+  id: string; sellerId: string; sellerName: string; title: string; description: string; imageUrl: string; isDemo: boolean;
   startingPriceCents: number; minimumIncrementCents: number; currentHighestBidCents: number | null;
   minimumNextBidCents: number; highestBidderId: string | null; winnerName: string | null;
   status: 'active' | 'closed'; createdAt: string; endsAt: string; closedAt: string | null;

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of Enamel Moon Trinket Box">
+    <defs><linearGradient id="background" x2="1" y2="1"><stop stop-color="#e8dce8"/><stop offset="1" stop-color="#c6a4bb"/></linearGradient></defs>
+    <rect width="800" height="560" fill="url(#background)"/>
+    <circle cx="680" cy="85" r="165" fill="#fff" opacity=".16"/><circle cx="105" cy="440" r="130" fill="#fff" opacity=".13"/>
+    <rect x="26" y="24" width="748" height="512" rx="18" fill="none" stroke="#2a2d4b" opacity=".35" stroke-width="2"/>
+    <text x="54" y="65" font-family="Arial,sans-serif" font-size="17" font-weight="bold" letter-spacing="4" fill="#2a2d4b">GOING, GOING · DEMO</text>
+    <g><rect x="260" y="247" width="280" height="150" rx="25" fill="#c6a4bb" stroke="#2a2d4b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M260 247q140-125 280 0z" fill="#c6a4bb" stroke="#2a2d4b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M410 148a53 53 0 1 0 46 83 55 55 0 1 1-46-83" fill="#2a2d4b"/><path d="M285 295h230" stroke="#2a2d4b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><circle cx="400" cy="310" r="12" fill="#2a2d4b"/></g>
+    <text x="54" y="476" font-family="Georgia,serif" font-size="37" fill="#2a2d4b">Enamel Moon Trinket Box</text>
+    <text x="55" y="510" font-family="Arial,sans-serif" font-size="15" letter-spacing="3" fill="#2a2d4b">COLLECTIBLES · FICTIONAL ITEM</text>
+  </svg>

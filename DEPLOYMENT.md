@@ -35,6 +35,7 @@ Production startup refuses missing HTTPS origin, missing durable upload path, un
 2. Back up PostgreSQL and uploaded images. Verify the backup is usable in a separate environment.
 3. Run `npm ci`, `npm run build`, `npx tsc --noEmit -p client/tsconfig.json`, and `npm test` in CI.
 4. Set the production environment and run `npm run db:setup`. This applies the idempotent schema changes; run it after the backup.
+   To show the fictional sample listings on a fresh deployment, run `npm run db:catalog` after schema setup. This seed can run in production and creates a locked demo seller. Do not run `db:seed` in production; it contains known-password demo accounts.
 5. Start `npm run start -w server` behind HTTPS. Check `/api/health` for process liveness and `/api/ready` for database connectivity.
 6. Check registration, Terms acceptance, upload, bid concurrency, closing, logout, export, deletion, and reconnect on a staging copy before public traffic.
 7. Monitor 5xx errors, database availability, disk capacity, and backups. Keep a documented rollback and incident contact.
@@ -45,6 +46,7 @@ Production startup refuses missing HTTPS origin, missing durable upload path, un
 - New auction images are uploaded to this app, limited to 5 MB and 25 megapixels, checked by file signature, resized, re-encoded as WebP without EXIF metadata, and served only while a listing references them. The app does not load seller-selected external images for new listings.
 - Account export provides the user's profile, auctions, and bids. Account deletion removes direct identifiers and sessions, closes and scrubs listings, and preserves anonymized bid amounts and timestamps for demo integrity.
 - The operator page exposes names, emails, registration dates, last successful sign-ins, and valid session counts only to the configured account ID. It does not record a complete login history or show live browser presence.
+- The 20 catalog listings are invented examples with original local vector artwork and clear demo labels. No physical goods are offered through them. Review all content before public launch.
 - The rate limiter uses process memory. It is appropriate for one app instance, not a distributed deployment.
 - The app has no email verification, password reset, audit-log retention policy, or tested backup/restore procedure. Address these before a wider public launch.
 

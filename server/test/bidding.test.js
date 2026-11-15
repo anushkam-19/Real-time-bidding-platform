@@ -6,6 +6,8 @@ import path from 'node:path';
 import { Server } from 'socket.io';
 import { io as clientIo } from 'socket.io-client';
 import sharp from 'sharp';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { LEGAL_VERSION } from '../src/legal.js';
 
 const database = process.env.TEST_DATABASE_URL;
@@ -138,6 +140,23 @@ test('operator account overview is private and tracks successful sign-ins', { sk
     assert.equal((await request('/operator/users?page=bad', 'GET', undefined, sellerCookie)).status, 400);
     assert.equal((await request('/auth/logout', 'POST', undefined, again.cookie)).status, 204);
   } finally { delete process.env.OPERATOR_USER_ID; }
+});
+
+test('fictional catalog seeds exactly twenty listings and cannot log in', { skip: !safeTestDb }, async () => {
+  const script = path.resolve(import.meta.dirname, '../src/seed-catalog.js');
+  const runSeed = () => promisify(execFile)(process.execPath, [script], {
+    env: { ...process.env, DATABASE_URL: database, NODE_ENV: 'test' }
+  });
+  await runSeed();
+  await runSeed();
+  const { rows } = await pool.query('SELECT COUNT(*)::integer AS total FROM auctions WHERE demo_key IS NOT NULL');
+  assert.equal(rows[0].total, 20);
+  const listing = await request('/auctions?scope=active');
+  assert.equal(listing.status, 200);
+  assert.equal(listing.data.auctions.filter(auction => auction.isDemo).length, 20);
+  assert.ok(listing.data.auctions.some(auction => auction.title === 'Brass Starwheel Compass'
+    && auction.imageUrl === '/demo-items/starwheel-compass.svg'));
+  assert.equal((await request('/auth/login', 'POST', { email: 'catalog@demo.invalid', password: 'DemoPass123!' })).status, 401);
 });
 
 test('near-simultaneous bids serialize against the auction row', { skip: !safeTestDb }, async () => {
