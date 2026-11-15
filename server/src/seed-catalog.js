@@ -11,6 +11,15 @@ for (const item of demoCatalog) {
 }
 
 try {
+  try {
+    await pool.query('SELECT is_demo FROM users LIMIT 0');
+    await pool.query('SELECT demo_key FROM auctions LIMIT 0');
+  } catch (error) {
+    if (error.code === '42703' || error.code === '42P01') {
+      throw new Error('Database schema is outdated. Run `npm run db:setup` for this DATABASE_URL, then rerun `npm run db:catalog`.');
+    }
+    throw error;
+  }
   const added = await transaction(async client => {
     const email = 'catalog@demo.invalid';
     const randomPassword = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
