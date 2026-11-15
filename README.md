@@ -12,15 +12,17 @@ A learning and demonstration auction app built with React, Express, Socket.IO, a
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22 or newer
 - PostgreSQL 14 or newer for a persistent local installation
 - npm
 
-For a quick disposable demo, run `npm install` and then `npm run demo`. This starts an embedded PostgreSQL server, creates the schema and demo accounts, and launches both app servers. Open the local URL printed by the command. Press Ctrl+C to stop; demo data is deleted. The embedded server comes from the open-source `embedded-postgres` package and runs locally, without an external database account.
+For a quick disposable demo, run `npm install` and then `npm run demo`. This starts an embedded PostgreSQL server, creates the schema and demo accounts, and launches both app servers. Open the local URL printed by the command. Press Ctrl+C to stop. Normal shutdown removes the demo data; if the process is killed abruptly, `npm run demo:clean` removes stale demo clusters, and the next demo launch also cleans them. The embedded server comes from the open-source `embedded-postgres` package and runs locally, without an external database account.
 
 For a **persistent local app**, run `npm run dev:persistent` instead and open the URL it prints. It chooses free local ports, so it can run alongside another development server. It keeps PostgreSQL data in the ignored `.local-postgres/dev` directory. Account and auction data survives restarts. The database password and session signing secret are generated on first run and stored in ignored `.local-postgres/dev-config.json`. Do not delete these files if you want to keep the local database and existing sessions.
 
-When someone registers, the server writes their name, normalized email, and a bcrypt password hash to the PostgreSQL `users` table. The plaintext password is never stored. Their browser receives an HTTP-only signed session cookie; bid and auction records are stored in PostgreSQL as well. In persistent local mode, all these records are on this computer under `.local-postgres/dev`. For a deployed app, they go to the PostgreSQL database specified by the backend's `DATABASE_URL`.
+When someone registers, the server writes their name, normalized email, a bcrypt password hash, and the legal version they accepted to the PostgreSQL `users` table. The plaintext password is never stored. Their browser receives an HTTP-only signed session cookie backed by a revocable database session. Bid and auction records are stored in PostgreSQL. Uploaded images are stored under `.local-postgres/uploads` in persistent local mode. For a deployed app, records go to the PostgreSQL database specified by `DATABASE_URL` and images to the configured `UPLOAD_DIR`.
+
+The site includes a Privacy Policy, Terms and Conditions, and account data export and deletion controls. Read [DEPLOYMENT.md](DEPLOYMENT.md) before any public launch; hosting, legal review, backups, and email recovery remain launch decisions.
 
 ## Setup
 
@@ -61,8 +63,10 @@ Seed creates a sample auction owned by Ava. Re-running the seed does not duplica
 ```text
 client/                 React, TypeScript, Vite, responsive UI
 server/src/app.js       Express routes and error handling
-server/src/auth.js      Password hashing and signed HTTP-only session cookie
+server/src/auth.js      Password hashing, revocable sessions, legal acceptance
 server/src/auctions.js  Auction queries, closing, transactional bidding
+server/src/account.js   Account export and deletion
+server/src/images.js    Same-origin image uploads
 server/src/index.js     HTTP server, Socket.IO rooms, closing worker
 server/schema.sql       PostgreSQL tables and indexes
 server/test/            Validation and PostgreSQL/Socket.IO integration tests
@@ -93,7 +97,7 @@ $env:TEST_DATABASE_URL = 'postgres://postgres:postgres@localhost:5432/rtb_test'
 npm.cmd test
 ```
 
-The integration suite covers the first bid, a low bid, seller bidding, duplicate requests, auction expiry and winner selection, near-simultaneous bids, two socket viewers, and reconnecting from saved state.
+The integration suite covers bids, closing, concurrent requests, two socket viewers, reconnects, legal acceptance, upload validation, account deletion, session revocation, and cross-site request rejection.
 
 ## Short demo script
 

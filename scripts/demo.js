@@ -1,16 +1,31 @@
 import EmbeddedPostgres from 'embedded-postgres';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile, access, realpath } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { cleanupStaleDemos } from './cleanup-demo.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const clusterRoot = path.join(root, '.local-postgres');
 await mkdir(clusterRoot, { recursive: true });
+if (!process.argv.includes('--persistent')) await cleanupStaleDemos();
+const workspaceReal = (await realpath(root)).toLowerCase();
+const clusterReal = (await realpath(clusterRoot)).toLowerCase();
+if (!clusterReal.startsWith(workspaceReal + path.sep)) throw new Error('Local cluster root is outside the project.');
 const persistent = process.argv.includes('--persistent');
 const databaseDir = persistent ? path.join(clusterRoot, 'dev') : await mkdtemp(path.join(clusterRoot, 'demo-'));
 if (!databaseDir.startsWith(clusterRoot + path.sep)) throw new Error('Demo cluster path is outside the project.');
+if (!persistent && !(await realpath(databaseDir)).toLowerCase().startsWith(clusterReal + path.sep)) throw new Error('Temporary database path is outside the project.');
+const uploadDir = persistent ? path.join(clusterRoot, 'uploads') : path.join(clusterRoot, `uploads-${path.basename(databaseDir)}`);
+if (!uploadDir.startsWith(clusterRoot + path.sep)) throw new Error('Upload path is outside the project.');
+if (!persistent) process.on('exit', () => {
+  try { rmSync(databaseDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  catch (error) { console.error('Could not remove temporary database files:', error); }
+  try { rmSync(uploadDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  catch (error) { console.error('Could not remove temporary image files:', error); }
+});
 
 async function localCredentials() {
   if (!persistent) return { password: 'demo-only-password', jwtSecret: randomBytes(32).toString('hex') };
@@ -49,7 +64,8 @@ const apiPort = await availablePort();
 const webPort = await availablePort();
 const env = { ...process.env,
   DATABASE_URL: `postgres://postgres:${credentials.password}@127.0.0.1:${port}/rtb_demo`,
-  JWT_SECRET: credentials.jwtSecret, PORT: String(apiPort), HOST: '127.0.0.1', RTB_API_PORT: String(apiPort), NODE_ENV: 'development' };
+  JWT_SECRET: credentials.jwtSecret, PORT: String(apiPort), HOST: '127.0.0.1', RTB_API_PORT: String(apiPort),
+  PUBLIC_ORIGIN: `http://localhost:${webPort}`, UPLOAD_DIR: uploadDir, NODE_ENV: 'development' };
 const children = [];
 let database;
 let started = false;
@@ -82,7 +98,10 @@ async function shutdown() {
     }
     database.process = undefined;
   }
-  if (!persistent) await rm(databaseDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  if (!persistent) {
+    await rm(databaseDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    await rm(uploadDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 }
 
 let stopping = false;

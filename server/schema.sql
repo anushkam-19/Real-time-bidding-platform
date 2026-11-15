@@ -3,8 +3,31 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(80) NOT NULL,
   email VARCHAR(254) NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  accepted_legal_version TEXT,
+  accepted_legal_at TIMESTAMPTZ,
+  deleted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS accepted_legal_version TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS accepted_legal_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id UUID PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions (expires_at);
+
+CREATE TABLE IF NOT EXISTS image_uploads (
+  image_url TEXT PRIMARY KEY,
+  uploader_id BIGINT NOT NULL REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS image_uploads_uploader_idx ON image_uploads (uploader_id);
 
 CREATE TABLE IF NOT EXISTS auctions (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

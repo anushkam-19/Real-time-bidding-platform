@@ -23,12 +23,9 @@ export function requiredText(value, label, max) {
 }
 
 export function imageUrl(value) {
-  const url = requiredText(value, 'Image URL', 2000);
-  try {
-    const parsed = new URL(url);
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
-  } catch { throw new HttpError(400, 'Image URL must be a valid http or https URL.'); }
-  return url;
+  const url = requiredText(value, 'Image', 200);
+  if (url === '/demo-camera.svg' || /^\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$/i.test(url)) return url;
+  throw new HttpError(400, 'Upload a PNG, JPEG, or WebP image before creating the auction.');
 }
 
 export function closingDate(value) {

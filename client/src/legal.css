@@ -1,0 +1,21 @@
+.footer-links { display: flex; gap: 18px; }
+.footer-links a, .legal-content a, .form-panel a { color: #275f43; text-decoration: underline; }
+.legal-page { max-width: 850px; }
+.legal-date { color: #738277; margin: 0 0 28px; }
+.legal-content { background: #fff; border: 1px solid #e5eae3; border-radius: 9px; padding: 36px; line-height: 1.75; color: #48584d; }
+.legal-content h2 { color: #233b2b; font-family: Georgia, serif; font-size: 24px; margin: 32px 0 8px; }
+.legal-content h2:first-child { margin-top: 0; }
+.legal-content p { margin: 0 0 18px; }
+.legal-content ul { padding-left: 22px; }
+.legal-content li { margin-bottom: 10px; }
+.legal-checks { display: grid; gap: 12px; padding: 4px 0; }
+.legal-checks label { display: flex; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 1.5; font-weight: 500; }
+.legal-checks input { width: 17px; height: 17px; flex: 0 0 auto; margin: 1px 0 0; accent-color: #204d3a; }
+.legal-checks a { font-weight: 700; }
+@media (max-width: 650px) { .legal-content { padding: 24px; } .footer-links { flex-wrap: wrap; } }
+.account-panel { background: #fff; border: 1px solid #e5eae3; border-radius: 9px; padding: 30px; margin-top: 26px; }
+.account-panel h2 { font-family: Georgia, serif; font-size: 25px; margin: 0 0 10px; }
+.account-panel p { color: #66776a; line-height: 1.6; }
+.account-panel form { display: grid; gap: 18px; margin-top: 22px; }
+.danger-panel { border-color: #ead7d3; }
+.danger-panel h2 { color: #8f4337; }

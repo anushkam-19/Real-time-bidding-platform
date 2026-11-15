@@ -2,6 +2,7 @@
   "name": "real-time-bidding-platform",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22" },
   "workspaces": [
     "server",
     "client"
@@ -9,9 +10,11 @@
   "scripts": {
     "dev": "concurrently -k \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
+    "smoke:production": "node scripts/smoke-production.js",
     "test": "node scripts/test-with-db.js",
     "test:unit": "npm run test -w server",
     "demo": "node scripts/demo.js",
+    "demo:clean": "node scripts/cleanup-demo.js",
     "dev:persistent": "node scripts/demo.js --persistent",
     "db:setup": "npm run db:setup -w server",
     "db:seed": "npm run db:seed -w server"

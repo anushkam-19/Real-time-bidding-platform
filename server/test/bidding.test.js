@@ -1,13 +1,16 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdtemp, mkdir, rm } from 'node:fs/promises';
 import http from 'node:http';
+import path from 'node:path';
 import { Server } from 'socket.io';
 import { io as clientIo } from 'socket.io-client';
+import sharp from 'sharp';
+import { LEGAL_VERSION } from '../src/legal.js';
 
 const database = process.env.TEST_DATABASE_URL;
 const safeTestDb = database && /(?:^|[\/_-])test(?:$|[\/_?=-])/i.test(new URL(database).pathname);
-let pool, server, io, base, auctionId, sellerCookie, benCookie, caraCookie, sellerId;
+let pool, server, io, base, auctionId, sellerCookie, benCookie, caraCookie, sellerId, uploadDir;
 
 async function request(path, method = 'GET', body, cookie) {
   const response = await fetch(`${base}/api${path}`, { method,
@@ -19,7 +22,7 @@ async function request(path, method = 'GET', body, cookie) {
 
 async function createAuction(seconds = 3600) {
   const response = await request('/auctions', 'POST', {
-    title: 'Test camera', description: 'Test item', imageUrl: 'https://example.com/camera.jpg',
+    title: 'Test camera', description: 'Test item', imageUrl: '/demo-camera.svg',
     startingPrice: '10.00', minimumIncrement: '1.00', endsAt: new Date(Date.now() + seconds * 1000).toISOString()
   }, sellerCookie);
   assert.equal(response.status, 201);
@@ -32,6 +35,10 @@ before(async () => {
   if (!safeTestDb) return;
   process.env.DATABASE_URL = database;
   process.env.JWT_SECRET = 'integration-test-secret-at-least-24-characters';
+  const localRoot = path.resolve(import.meta.dirname, '../../.local-postgres');
+  await mkdir(localRoot, { recursive: true });
+  uploadDir = await mkdtemp(path.join(localRoot, 'test-uploads-'));
+  process.env.UPLOAD_DIR = uploadDir;
   ({ pool } = await import('../src/db.js'));
   await pool.query(await readFile(new URL('../schema.sql', import.meta.url), 'utf8'));
   await pool.query('TRUNCATE bids, auctions, users RESTART IDENTITY CASCADE');
@@ -45,9 +52,12 @@ before(async () => {
   const accounts = [
     ['Seller', 'seller@test.example'], ['Ben', 'ben@test.example'], ['Cara', 'cara@test.example']
   ];
+  const missingAgreement = await request('/auth/register', 'POST', { name: 'No agreement', email: 'no-agreement@test.example', password: 'Password123!' });
+  assert.equal(missingAgreement.status, 400);
   const cookies = [];
   for (const [name, email] of accounts) {
-    const response = await request('/auth/register', 'POST', { name, email, password: 'Password123!' });
+    const response = await request('/auth/register', 'POST', { name, email, password: 'Password123!',
+      acceptedLegalVersion: LEGAL_VERSION, ageConfirmed: true });
     assert.equal(response.status, 201);
     cookies.push(response.cookie);
     if (name === 'Seller') sellerId = response.data.user.id;
@@ -61,6 +71,8 @@ after(async () => {
   await new Promise(resolve => io.close(resolve));
   await new Promise(resolve => server.close(resolve));
   await pool.end();
+  if (!uploadDir.startsWith(path.resolve(import.meta.dirname, '../../.local-postgres') + path.sep)) throw new Error('Unsafe test upload path.');
+  await rm(uploadDir, { recursive: true, force: true });
 });
 
 if (!safeTestDb) test('requires a dedicated TEST_DATABASE_URL containing test in the database name', () => {
@@ -68,6 +80,7 @@ if (!safeTestDb) test('requires a dedicated TEST_DATABASE_URL containing test in
 });
 
 test('first bid, minimum amount, seller restriction, duplicate request, and persistent history', { skip: !safeTestDb }, async () => {
+  assert.equal((await request('/ready')).status, 200);
   assert.equal((await bid(auctionId, '9.99', benCookie)).status, 409);
   assert.equal((await bid(auctionId, '10.00', sellerCookie)).status, 403);
   const requestId = crypto.randomUUID();
@@ -78,6 +91,28 @@ test('first bid, minimum amount, seller restriction, duplicate request, and pers
   assert.equal(detail.data.auction.currentHighestBidCents, 1000);
   assert.equal(detail.data.auction.minimumNextBidCents, 1100);
   assert.equal(detail.data.bids.length, 1);
+});
+
+test('image uploads validate file bytes and are served from this origin', { skip: !safeTestDb }, async () => {
+  const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#3b5a42' } }).png().toBuffer();
+  const response = await fetch(`${base}/api/images`, { method: 'POST', headers: { cookie: sellerCookie, 'content-type': 'image/png' }, body: png });
+  assert.equal(response.status, 201);
+  const { imageUrl } = await response.json();
+  const copied = await request('/auctions', 'POST', {
+    title: 'Copied image', description: 'Test item', imageUrl,
+    startingPrice: '10.00', minimumIncrement: '1.00', endsAt: new Date(Date.now() + 3600_000).toISOString()
+  }, benCookie);
+  assert.equal(copied.status, 400);
+  const created = await request('/auctions', 'POST', {
+    title: 'Uploaded image auction', description: 'Test item', imageUrl,
+    startingPrice: '10.00', minimumIncrement: '1.00', endsAt: new Date(Date.now() + 3600_000).toISOString()
+  }, sellerCookie);
+  assert.equal(created.status, 201);
+  const image = await fetch(`${base}${imageUrl}`);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/webp');
+  const rejected = await fetch(`${base}/api/images`, { method: 'POST', headers: { cookie: sellerCookie, 'content-type': 'image/png' }, body: 'not an image' });
+  assert.equal(rejected.status, 400);
 });
 
 test('near-simultaneous bids serialize against the auction row', { skip: !safeTestDb }, async () => {
@@ -133,4 +168,44 @@ test('two connected viewers receive a bid and reconnecting viewer reads saved st
     assert.equal(latest.data.auction.currentHighestBidCents, 1100);
     assert.equal(latest.data.bids.length, 2);
   } finally { socketA.disconnect(); socketB.disconnect(); }
+});
+
+test('an existing account must accept current terms before bidding', { skip: !safeTestDb }, async () => {
+  const id = await createAuction();
+  await pool.query('UPDATE users SET accepted_legal_version=NULL WHERE email=$1', ['ben@test.example']);
+  assert.equal((await bid(id, '10.00', benCookie)).status, 403);
+  const accepted = await request('/auth/accept-legal', 'POST', { acceptedLegalVersion: LEGAL_VERSION, ageConfirmed: true }, benCookie);
+  assert.equal(accepted.status, 200);
+  assert.equal((await bid(id, '10.00', benCookie)).status, 201);
+});
+
+test('data export and account deletion remove personal details and revoke sessions', { skip: !safeTestDb }, async () => {
+  const created = await request('/auctions', 'POST', {
+    title: 'Private listing', description: 'Personal content', imageUrl: '/demo-camera.svg',
+    startingPrice: '10.00', minimumIncrement: '1.00', endsAt: new Date(Date.now() + 3600_000).toISOString()
+  }, caraCookie);
+  assert.equal(created.status, 201);
+  const id = created.data.id;
+  assert.equal((await bid(id, '10.00', benCookie)).status, 201);
+  const exported = await request('/account/export', 'GET', undefined, caraCookie);
+  assert.equal(exported.status, 200);
+  assert.equal(exported.data.account.email, 'cara@test.example');
+  assert.ok(exported.data.auctions.some(auction => auction.id === id));
+  assert.equal((await request('/account/delete', 'POST', { password: 'wrong', confirm: 'DELETE' }, caraCookie)).status, 403);
+  assert.equal((await request('/account/delete', 'POST', { password: 'Password123!', confirm: 'DELETE' }, caraCookie)).status, 204);
+  assert.equal((await request('/auth/me', 'GET', undefined, caraCookie)).data.user, null);
+  const detail = await request(`/auctions/${id}`);
+  assert.equal(detail.data.auction.status, 'closed');
+  assert.equal(detail.data.auction.sellerName, 'Deleted user');
+  assert.equal(detail.data.auction.title, 'Removed listing');
+  assert.equal((await request('/auth/login', 'POST', { email: 'cara@test.example', password: 'Password123!' })).status, 401);
+});
+
+test('cross-site requests are rejected and logout revokes the server session', { skip: !safeTestDb }, async () => {
+  const rejected = await fetch(`${base}/api/auth/logout`, { method: 'POST',
+    headers: { cookie: benCookie, origin: 'https://attacker.example', 'sec-fetch-site': 'cross-site' } });
+  assert.equal(rejected.status, 403);
+  assert.equal((await request('/auth/me', 'GET', undefined, benCookie)).data.user.name, 'Ben');
+  assert.equal((await request('/auth/logout', 'POST', undefined, benCookie)).status, 204);
+  assert.equal((await request('/auth/me', 'GET', undefined, benCookie)).data.user, null);
 });

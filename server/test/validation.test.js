@@ -12,5 +12,7 @@ test('USD values use exact integer cents and reject unsafe amounts', () => {
 
 test('auction fields reject unsafe URLs and past closing times', () => {
   assert.throws(() => imageUrl('javascript:alert(1)'));
+  assert.throws(() => imageUrl('https://example.com/tracker.jpg'));
+  assert.equal(imageUrl('/demo-camera.svg'), '/demo-camera.svg');
   assert.throws(() => closingDate(new Date(Date.now() - 1000).toISOString()));
 });

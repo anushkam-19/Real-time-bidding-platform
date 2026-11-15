@@ -1,4 +1,4 @@
-export type User = { id: string; name: string; email: string };
+export type User = { id: string; name: string; email: string; acceptedLegalVersion: string | null };
 export type Auction = {
   id: string; sellerId: string; sellerName: string; title: string; description: string; imageUrl: string;
   startingPriceCents: number; minimumIncrementCents: number; currentHighestBidCents: number | null;

@@ -1,5 +1,6 @@
 import { pool, transaction } from './db.js';
 import { HttpError, closingDate, imageUrl, moneyToCents, positiveId, requiredText } from './validation.js';
+import { verifyOwnedImage } from './images.js';
 
 const auctionSelect = `
   SELECT a.*, s.name AS seller_name, w.name AS winner_name,
@@ -11,7 +12,8 @@ const auctionSelect = `
 export function serializeAuction(row) {
   return {
     id: row.id, sellerId: row.seller_id, sellerName: row.seller_name,
-    title: row.title, description: row.description, imageUrl: row.image_url,
+    title: row.title, description: row.description,
+    imageUrl: row.image_url.startsWith('/') ? row.image_url : '/removed.svg',
     startingPriceCents: Number(row.starting_price_cents),
     minimumIncrementCents: Number(row.minimum_increment_cents),
     currentHighestBidCents: row.current_highest_bid_cents == null ? null : Number(row.current_highest_bid_cents),
@@ -60,6 +62,7 @@ export function auctionRoutes(app, io) {
       const title = requiredText(req.body.title, 'Title', 120);
       const description = requiredText(req.body.description, 'Description', 5000);
       const url = imageUrl(req.body.imageUrl);
+      await verifyOwnedImage(url, req.user.id);
       const starting = moneyToCents(req.body.startingPrice, 'Starting price');
       const increment = moneyToCents(req.body.minimumIncrement, 'Minimum increment');
       const endsAt = closingDate(req.body.endsAt);
