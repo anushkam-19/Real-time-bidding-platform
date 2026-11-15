@@ -12,6 +12,7 @@
     "test": "node scripts/test-with-db.js",
     "test:unit": "npm run test -w server",
     "demo": "node scripts/demo.js",
+    "dev:persistent": "node scripts/demo.js --persistent",
     "db:setup": "npm run db:setup -w server",
     "db:seed": "npm run db:seed -w server"
   },

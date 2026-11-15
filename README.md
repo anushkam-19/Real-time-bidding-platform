@@ -16,7 +16,11 @@ A learning and demonstration auction app built with React, Express, Socket.IO, a
 - PostgreSQL 14 or newer for a persistent local installation
 - npm
 
-For a quick disposable demo, run `npm install` and then `npm run demo`. This starts an embedded PostgreSQL server, creates the schema and demo accounts, and launches both app servers. Open <http://localhost:5173>. Press Ctrl+C to stop; demo data is deleted. The embedded server comes from the open-source `embedded-postgres` package and runs locally, without an external database account.
+For a quick disposable demo, run `npm install` and then `npm run demo`. This starts an embedded PostgreSQL server, creates the schema and demo accounts, and launches both app servers. Open the local URL printed by the command. Press Ctrl+C to stop; demo data is deleted. The embedded server comes from the open-source `embedded-postgres` package and runs locally, without an external database account.
+
+For a **persistent local app**, run `npm run dev:persistent` instead and open the URL it prints. It chooses free local ports, so it can run alongside another development server. It keeps PostgreSQL data in the ignored `.local-postgres/dev` directory. Account and auction data survives restarts. The database password and session signing secret are generated on first run and stored in ignored `.local-postgres/dev-config.json`. Do not delete these files if you want to keep the local database and existing sessions.
+
+When someone registers, the server writes their name, normalized email, and a bcrypt password hash to the PostgreSQL `users` table. The plaintext password is never stored. Their browser receives an HTTP-only signed session cookie; bid and auction records are stored in PostgreSQL as well. In persistent local mode, all these records are on this computer under `.local-postgres/dev`. For a deployed app, they go to the PostgreSQL database specified by the backend's `DATABASE_URL`.
 
 ## Setup
 

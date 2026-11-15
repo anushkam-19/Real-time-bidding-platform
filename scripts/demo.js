@@ -1,6 +1,6 @@
 import EmbeddedPostgres from 'embedded-postgres';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile, access } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -8,16 +8,48 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const clusterRoot = path.join(root, '.local-postgres');
 await mkdir(clusterRoot, { recursive: true });
-const databaseDir = await mkdtemp(path.join(clusterRoot, 'demo-'));
+const persistent = process.argv.includes('--persistent');
+const databaseDir = persistent ? path.join(clusterRoot, 'dev') : await mkdtemp(path.join(clusterRoot, 'demo-'));
 if (!databaseDir.startsWith(clusterRoot + path.sep)) throw new Error('Demo cluster path is outside the project.');
 
-const port = await new Promise((resolve, reject) => {
-  const server = createServer(); server.once('error', reject);
-  server.listen(0, '127.0.0.1', () => { const selected = server.address().port; server.close(() => resolve(selected)); });
-});
+async function localCredentials() {
+  if (!persistent) return { password: 'demo-only-password', jwtSecret: randomBytes(32).toString('hex') };
+  const configPath = path.join(clusterRoot, 'dev-config.json');
+  try { return JSON.parse(await readFile(configPath, 'utf8')); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    const config = { password: randomBytes(24).toString('hex'), jwtSecret: randomBytes(32).toString('hex') };
+    try { await writeFile(configPath, JSON.stringify(config), { flag: 'wx' }); return config; }
+    catch (writeError) {
+      if (writeError.code === 'EEXIST') return JSON.parse(await readFile(configPath, 'utf8'));
+      throw writeError;
+    }
+  }
+}
+const credentials = await localCredentials();
+let initialized = false;
+if (persistent) {
+  try { await access(path.join(databaseDir, 'PG_VERSION')); initialized = true; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
+
+async function availablePort(preferred = 0) {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', error => error.code === 'EADDRINUSE' && preferred
+      ? resolve(availablePort()) : reject(error));
+    server.listen(preferred, '127.0.0.1', () => {
+      const selected = server.address().port;
+      server.close(() => resolve(selected));
+    });
+  });
+}
+const port = await availablePort();
+const apiPort = await availablePort();
+const webPort = await availablePort();
 const env = { ...process.env,
-  DATABASE_URL: `postgres://postgres:demo-only-password@127.0.0.1:${port}/rtb_demo`,
-  JWT_SECRET: randomBytes(32).toString('hex'), PORT: '3001', NODE_ENV: 'development' };
+  DATABASE_URL: `postgres://postgres:${credentials.password}@127.0.0.1:${port}/rtb_demo`,
+  JWT_SECRET: credentials.jwtSecret, PORT: String(apiPort), HOST: '127.0.0.1', RTB_API_PORT: String(apiPort), NODE_ENV: 'development' };
 const children = [];
 let database;
 let started = false;
@@ -50,7 +82,7 @@ async function shutdown() {
     }
     database.process = undefined;
   }
-  await rm(databaseDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  if (!persistent) await rm(databaseDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
 let stopping = false;
@@ -64,18 +96,27 @@ process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 
 try {
-  database = new EmbeddedPostgres({ databaseDir, port, user: 'postgres', password: 'demo-only-password',
+  database = new EmbeddedPostgres({ databaseDir, port, user: 'postgres', password: credentials.password,
     persistent: true, autoRehydrateSymlinks: true, onLog: () => {} });
-  await database.initialise();
+  if (!initialized) await database.initialise();
   await database.start();
   started = true;
-  await database.createDatabase('rtb_demo');
+  const client = database.getPgClient();
+  await client.connect();
+  const exists = await client.query("SELECT 1 FROM pg_database WHERE datname='rtb_demo'");
+  await client.end();
+  if (!exists.rowCount) await database.createDatabase('rtb_demo');
   await runOnce(path.join(root, 'server', 'src', 'setup.js'));
-  await runOnce(path.join(root, 'server', 'src', 'seed.js'));
+  if (!exists.rowCount) await runOnce(path.join(root, 'server', 'src', 'seed.js'));
   const api = run(path.join(root, 'server', 'src', 'index.js'), path.join(root, 'server'), true);
-  const web = run(path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), path.join(root, 'client'), true);
-  console.log('Demo ready at http://localhost:5173 (temporary data; Ctrl+C to stop).');
-  await Promise.race([api, web].map(child => new Promise(resolve => child.once('exit', resolve))));
+  const web = spawn(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(webPort), '--strictPort'],
+    { cwd: path.join(root, 'client'), env, stdio: 'inherit' });
+  children.push(web);
+  console.log(persistent
+    ? `Persistent local app ready at http://localhost:${webPort} (data in .local-postgres/dev; Ctrl+C to stop).`
+    : `Demo ready at http://localhost:${webPort} (temporary data; Ctrl+C to stop).`);
+  const ended = await Promise.race([api, web].map(child => new Promise(resolve => child.once('exit', code => resolve({ child, code })))));
+  if (!stopping) throw new Error(`An app server stopped unexpectedly with exit code ${ended.code}.`);
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

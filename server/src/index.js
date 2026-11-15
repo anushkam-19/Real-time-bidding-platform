@@ -23,5 +23,6 @@ io.on('connection', socket => {
 const timer = setInterval(() => closeExpired(io).catch(console.error), 1000);
 timer.unref();
 closeExpired(io).catch(console.error);
-server.listen(Number(process.env.PORT || 3001), () => console.log(`API listening on http://localhost:${process.env.PORT || 3001}`));
+server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1',
+  () => console.log(`API listening on http://${process.env.HOST || '127.0.0.1'}:${process.env.PORT || 3001}`));
 process.on('SIGTERM', async () => { clearInterval(timer); io.close(); server.close(); await pool.end(); });
