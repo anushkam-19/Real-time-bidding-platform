@@ -15,7 +15,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   async function logout() { await api('/auth/logout', { method: 'POST' }); setUser(null); navigate('/'); }
-  return <><header className="site-header"><div className="nav-wrap"><Link className="brand" to="/"><span className="brand-mark">g<span>.</span></span><span>going, going</span></Link><nav><NavLink to="/">Explore</NavLink>{user && <NavLink to="/my">My activity</NavLink>}{user && <NavLink to="/create">Sell an item</NavLink>}{user && <NavLink to="/account">Account</NavLink>}</nav><div className="account">{user ? <><span className="hello">Hi, {user.name.split(' ')[0]}</span><button className="text-button" onClick={logout}>Log out</button></> : <><Link className="text-link" to="/login">Log in</Link><Link className="button small" to="/register">Sign up</Link></>}</div></div></header><main>{children}</main><footer><div className="footer-wrap"><strong>going, going<span className="accent">.</span></strong><span>Demo marketplace · USD · No payments or shipping</span><span className="footer-links"><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link></span></div></footer></>;
+  return <><header className="site-header"><div className="nav-wrap"><Link className="brand" to="/"><span className="brand-mark">g<span>.</span></span><span>going, going</span></Link><nav><NavLink to="/">Explore</NavLink>{user && <NavLink to="/my">My activity</NavLink>}{user && <NavLink to="/create">Sell an item</NavLink>}{user && <NavLink to="/account">Account</NavLink>}{user?.isOperator && <NavLink to="/operator">Operator</NavLink>}</nav><div className="account">{user ? <><span className="hello">Hi, {user.name.split(' ')[0]}</span><button className="text-button" onClick={logout}>Log out</button></> : <><Link className="text-link" to="/login">Log in</Link><Link className="button small" to="/register">Sign up</Link></>}</div></div></header><main>{children}</main><footer><div className="footer-wrap"><strong>going, going<span className="accent">.</span></strong><span>Demo marketplace · USD · No payments or shipping</span><span className="footer-links"><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link></span></div></footer></>;
 }
 
 function AuctionCard({ auction }: { auction: Auction }) {
@@ -83,7 +83,42 @@ function AccountPage() {
       setUser(null); navigate('/');
     } catch (error) { setError((error as Error).message); } finally { setBusy(false); }
   }
-  return <section className="content-section narrow"><span className="section-overline">YOUR DATA</span><h1 className="page-title">Account settings</h1><p className="page-intro">Signed in as {user.name} ({user.email}).</p><div className="account-panel"><h2>Download your data</h2><p>Get a JSON copy of your account details, auctions, and bids.</p><a className="button" href="/api/account/export">Download my data</a></div><div className="account-panel danger-panel"><h2>Delete your account</h2><p>We remove your name, email, password access, and active sessions. Your listings are closed and their content is removed. Bid amounts and timestamps remain in anonymized history so the demo stays consistent.</p>{error && <Notice>{error}</Notice>}<form onSubmit={remove}><label>Current password<input type="password" required value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password"/></label><label>Type DELETE to confirm<input required value={confirm} onChange={e => setConfirm(e.target.value)} pattern="DELETE"/></label><button className="button" disabled={busy}>{busy ? 'Deleting…' : 'Delete account'}</button></form></div></section>;
+  return <section className="content-section narrow"><span className="section-overline">YOUR DATA</span><h1 className="page-title">Account settings</h1><p className="page-intro">Signed in as {user.name} ({user.email}). Account ID: {user.id}.</p><div className="account-panel"><h2>Download your data</h2><p>Get a JSON copy of your account details, auctions, and bids.</p><a className="button" href="/api/account/export">Download my data</a></div><div className="account-panel danger-panel"><h2>Delete your account</h2><p>We remove your name, email, password access, and active sessions. Your listings are closed and their content is removed. Bid amounts and timestamps remain in anonymized history so the demo stays consistent.</p>{error && <Notice>{error}</Notice>}<form onSubmit={remove}><label>Current password<input type="password" required value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password"/></label><label>Type DELETE to confirm<input required value={confirm} onChange={e => setConfirm(e.target.value)} pattern="DELETE"/></label><button className="button" disabled={busy}>{busy ? 'Deleting…' : 'Delete account'}</button></form></div></section>;
+}
+
+type OperatorUser = { id: string; name: string; email: string; registeredAt: string;
+  lastLoginAt: string | null; validSessionCount: number };
+
+function OperatorPage() {
+  const { user, loading: authLoading } = useAuth();
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ users: OperatorUser[]; page: number; pageSize: number; total: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!user?.isOperator) return;
+    let live = true;
+    setLoading(true); setError('');
+    api<{ users: OperatorUser[]; page: number; pageSize: number; total: number }>(`/operator/users?page=${page}`)
+      .then(result => { if (live) setData(result); })
+      .catch(error => { if (live) setError((error as Error).message); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [user?.isOperator, page]);
+  if (authLoading) return <div className="loading">Loading…</div>;
+  if (!user?.isOperator) return <section className="content-section"><Notice>Operator access is required.</Notice></section>;
+  return <section className="content-section"><span className="section-overline">PRIVATE OPERATOR VIEW</span>
+    <h1 className="page-title">Accounts</h1>
+    <p className="page-intro">Registered users and successful sign-ins. A valid session may remain after someone closes their browser, so it does not show who is online right now.</p>
+    {error && <Notice>{error}</Notice>}
+    {loading ? <div className="loading">Loading accounts…</div> : data && <>
+      <p className="operator-count">{data.total} registered account{data.total === 1 ? '' : 's'}</p>
+      {data.users.length ? <div className="operator-table-wrap"><table className="operator-table"><thead><tr><th>Name</th><th>Email</th><th>Registered</th><th>Last sign-in</th><th>Valid sessions</th></tr></thead><tbody>
+        {data.users.map(account => <tr key={account.id}><td>{account.name}</td><td>{account.email}</td><td>{dateTime(account.registeredAt)}</td><td>{account.lastLoginAt ? dateTime(account.lastLoginAt) : 'Not recorded'}</td><td>{account.validSessionCount}</td></tr>)}
+      </tbody></table></div> : <Empty title="No accounts yet" detail="Registered users will appear here."/>}
+      {data.total > data.pageSize && <div className="operator-pages"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {Math.ceil(data.total / data.pageSize)}</span><button disabled={page * data.pageSize >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>}
+    </>}
+  </section>;
 }
 
 function CreateAuction() {
@@ -150,5 +185,5 @@ function MyActivity() {
 export default function App() {
   const [user, setUser] = useState<User | null>(null); const [loading, setLoading] = useState(true);
   useEffect(() => { api<{ user: User | null }>('/auth/me').then(data => setUser(data.user)).finally(() => setLoading(false)); }, []);
-  return <AuthContext.Provider value={{ user, setUser, loading }}><Shell><Routes><Route path="/" element={<Home/>}/><Route path="/login" element={<AuthPage mode="login"/>}/><Route path="/register" element={<AuthPage mode="register"/>}/><Route path="/accept-terms" element={<AcceptTerms/>}/><Route path="/terms" element={<TermsPage/>}/><Route path="/privacy" element={<PrivacyPage/>}/><Route path="/account" element={<AccountPage/>}/><Route path="/create" element={<CreateAuction/>}/><Route path="/auctions/:id" element={<Detail/>}/><Route path="/my" element={<MyActivity/>}/><Route path="*" element={<section className="content-section"><Empty title="Page not found" detail="That page doesn't exist." action={<Link className="button" to="/">Explore auctions</Link>}/></section>}/></Routes></Shell></AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, setUser, loading }}><Shell><Routes><Route path="/" element={<Home/>}/><Route path="/login" element={<AuthPage mode="login"/>}/><Route path="/register" element={<AuthPage mode="register"/>}/><Route path="/accept-terms" element={<AcceptTerms/>}/><Route path="/terms" element={<TermsPage/>}/><Route path="/privacy" element={<PrivacyPage/>}/><Route path="/account" element={<AccountPage/>}/><Route path="/operator" element={<OperatorPage/>}/><Route path="/create" element={<CreateAuction/>}/><Route path="/auctions/:id" element={<Detail/>}/><Route path="/my" element={<MyActivity/>}/><Route path="*" element={<section className="content-section"><Empty title="Page not found" detail="That page doesn't exist." action={<Link className="button" to="/">Explore auctions</Link>}/></section>}/></Routes></Shell></AuthContext.Provider>;
 }

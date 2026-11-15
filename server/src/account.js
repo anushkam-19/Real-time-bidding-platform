@@ -7,7 +7,7 @@ import { removeUnusedImage } from './images.js';
 export function accountRoutes(app, io) {
   app.get('/api/account/export', async (req, res, next) => {
     try {
-      const account = await pool.query(`SELECT id,name,email,created_at,accepted_legal_version,accepted_legal_at
+      const account = await pool.query(`SELECT id,name,email,created_at,last_login_at,accepted_legal_version,accepted_legal_at
         FROM users WHERE id=$1 AND deleted_at IS NULL`, [req.user.id]);
       const auctions = await pool.query(`SELECT id,title,description,image_url,starting_price_cents,
         minimum_increment_cents,current_highest_bid_cents,status,created_at,ends_at,closed_at
@@ -38,7 +38,8 @@ export function accountRoutes(app, io) {
           description='This listing was removed after the seller deleted their account.',
           image_url='/removed.svg' WHERE seller_id=$1 AND status='closed'`, [req.user.id]);
         await client.query(`UPDATE users SET name='Deleted user',email='deleted-' || id || '@invalid.example',
-          password_hash=$2,accepted_legal_version=NULL,accepted_legal_at=NULL,deleted_at=clock_timestamp()
+          password_hash=$2,accepted_legal_version=NULL,accepted_legal_at=NULL,
+          last_login_at=NULL,deleted_at=clock_timestamp()
           WHERE id=$1`, [req.user.id, replacementHash]);
         await client.query('DELETE FROM sessions WHERE user_id=$1', [req.user.id]);
         return { closedIds: rows.map(row => row.id), imageUrls: images.rows.map(row => row.image_url) };

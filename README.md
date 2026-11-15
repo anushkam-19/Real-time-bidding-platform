@@ -24,6 +24,19 @@ When someone registers, the server writes their name, normalized email, a bcrypt
 
 The site includes a Privacy Policy, Terms and Conditions, and account data export and deletion controls. Read [DEPLOYMENT.md](DEPLOYMENT.md) before any public launch; hosting, legal review, backups, and email recovery remain launch decisions.
 
+### Private operator page
+
+The private `/operator` page lists registered accounts, registration dates, last successful sign-ins, and unexpired session counts. Sign-ins before this feature was added appear as **Not recorded** until that user signs in again. Session counts do **not** show who currently has a browser open. The app does not keep a full history of every past sign-in.
+
+For the persistent local app, register your own account first. Its ID appears on **Account settings**. Stop the app, then start it with that ID in PowerShell:
+
+```powershell
+$env:OPERATOR_USER_ID = 'your-account-id'
+npm.cmd run dev:persistent
+```
+
+Sign in to that account and open **Operator** in the navigation. Other accounts receive HTTP 403 from the operator API, even if they type the URL directly. Keep this ID tied to your account; do not choose a seed account or someone else's ID. For a standard server setup, set `OPERATOR_USER_ID` in `server/.env`; for deployment, set it in the host's environment. If unset, no account has operator access. The account ID is used instead of an email address because this demo does not verify email ownership.
+
 ## Setup
 
 1. Create a local database, for example with `createdb rtb_demo`, or in `psql`:
@@ -67,6 +80,7 @@ server/src/auth.js      Password hashing, revocable sessions, legal acceptance
 server/src/auctions.js  Auction queries, closing, transactional bidding
 server/src/account.js   Account export and deletion
 server/src/images.js    Same-origin image uploads
+server/src/operator.js  Private account overview
 server/src/index.js     HTTP server, Socket.IO rooms, closing worker
 server/schema.sql       PostgreSQL tables and indexes
 server/test/            Validation and PostgreSQL/Socket.IO integration tests

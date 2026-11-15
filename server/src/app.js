@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import { pool } from './db.js';
 import { accountRoutes } from './account.js';
 import { imageRoutes } from './images.js';
+import { operatorRoutes } from './operator.js';
 import path from 'node:path';
 import { currentUser, requireUser, requireLegal, authRoutes } from './auth.js';
 import { auctionRoutes } from './auctions.js';
@@ -74,6 +75,7 @@ export function createApp(io) {
   auctionRoutes(app, io);
   app.use('/api/account', requireUser);
   accountRoutes(app, io);
+  operatorRoutes(app);
   imageRoutes(app);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Endpoint not found.')));
   if (process.env.NODE_ENV === 'production') {

@@ -25,6 +25,7 @@ Use a reverse proxy or hosting platform that terminates HTTPS and forwards reque
 | `UPLOAD_DIR` | Absolute path on a durable, backed-up volume |
 | `TRUST_PROXY_HOPS` | Number of trusted proxy hops; configure for the actual platform |
 | `LEGAL_REVIEWED` | Set to `true` only after the legal pages match the deployed service |
+| `OPERATOR_USER_ID` | ID of your own registered account from Account settings; enables the private operator page |
 
 Production startup refuses missing HTTPS origin, missing durable upload path, unreviewed legal pages, or an unbuilt frontend. `db:seed` refuses to run in production so demo passwords cannot be introduced by accident.
 
@@ -43,6 +44,7 @@ Production startup refuses missing HTTPS origin, missing durable upload path, un
 - Passwords are stored as bcrypt hashes. Sessions are signed cookies backed by revocable PostgreSQL session rows. Logout deletes the server session.
 - New auction images are uploaded to this app, limited to 5 MB and 25 megapixels, checked by file signature, resized, re-encoded as WebP without EXIF metadata, and served only while a listing references them. The app does not load seller-selected external images for new listings.
 - Account export provides the user's profile, auctions, and bids. Account deletion removes direct identifiers and sessions, closes and scrubs listings, and preserves anonymized bid amounts and timestamps for demo integrity.
+- The operator page exposes names, emails, registration dates, last successful sign-ins, and valid session counts only to the configured account ID. It does not record a complete login history or show live browser presence.
 - The rate limiter uses process memory. It is appropriate for one app instance, not a distributed deployment.
 - The app has no email verification, password reset, audit-log retention policy, or tested backup/restore procedure. Address these before a wider public launch.
 

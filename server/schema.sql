@@ -6,12 +6,14 @@ CREATE TABLE IF NOT EXISTS users (
   accepted_legal_version TEXT,
   accepted_legal_at TIMESTAMPTZ,
   deleted_at TIMESTAMPTZ,
+  last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS accepted_legal_version TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS accepted_legal_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS sessions (
   id UUID PRIMARY KEY,

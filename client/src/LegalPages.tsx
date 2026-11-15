@@ -23,7 +23,7 @@ export function PrivacyPage() {
       <li>For security and operation: an essential session cookie and limited connection information such as IP address used for rate limiting and server diagnostics.</li>
     </ul>
     <h2>How we use it</h2>
-    <p>We use this information to create and secure accounts, show auctions and bid history, decide which bids are valid, provide live updates, respond to support or privacy requests, and protect the service from abuse. We do not use it for advertising or sell personal data.</p>
+    <p>We use this information to create and secure accounts, show auctions and bid history, decide which bids are valid, provide live updates, respond to support or privacy requests, and protect the service from abuse. The operator can view registered names, email addresses, registration dates, last successful sign-ins, and valid session counts in a private account page. We do not use this information for advertising or sell personal data.</p>
     <h2>Cookies and external images</h2>
     <p>The session cookie is HTTP-only and used to keep you signed in; it expires after seven days or when you log out. Newly uploaded auction images are resized, re-encoded without photo metadata, and served from this app rather than a seller-selected host. Older listings with external image URLs display a local placeholder. We do not use advertising or analytics cookies.</p>
     <h2>Where information is stored and shared</h2>

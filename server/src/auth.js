@@ -2,17 +2,30 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { HttpError, requiredText } from './validation.js';
-import { pool } from './db.js';
+import { pool, transaction } from './db.js';
 import { LEGAL_VERSION } from './legal.js';
 
 const cookieName = 'rtb_session';
 const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' };
 const dummyHash = bcrypt.hashSync('unused-login-placeholder', 12);
 
+export function isOperator(user) {
+  const configuredId = process.env.OPERATOR_USER_ID;
+  return Boolean(user && configuredId && /^[1-9]\d*$/.test(configuredId) && String(user.id) === configuredId);
+}
+
+function publicUser(user) {
+  return { id: user.id, name: user.name, email: user.email,
+    acceptedLegalVersion: user.acceptedLegalVersion, isOperator: isOperator(user) };
+}
+
 async function startSession(user) {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 24) throw new Error('JWT_SECRET must be at least 24 characters.');
   const sessionId = randomUUID();
-  await pool.query("INSERT INTO sessions (id,user_id,expires_at) VALUES ($1,$2,clock_timestamp() + interval '7 days')", [sessionId, user.id]);
+  await transaction(async client => {
+    const { rows } = await client.query("INSERT INTO sessions (id,user_id,expires_at) VALUES ($1,$2,clock_timestamp() + interval '7 days') RETURNING created_at", [sessionId, user.id]);
+    await client.query('UPDATE users SET last_login_at=$2 WHERE id=$1', [user.id, rows[0].created_at]);
+  });
   return jwt.sign({ id: user.id, jti: sessionId }, process.env.JWT_SECRET, { expiresIn: '7d' });
 }
 
@@ -28,7 +41,7 @@ export async function currentUser(req, _res, next) {
           JOIN sessions s ON s.user_id=u.id WHERE u.id=$1 AND s.id=$2
           AND s.expires_at > clock_timestamp() AND u.deleted_at IS NULL`,
           [payload.id, payload.jti]);
-        req.user = rows[0] || null;
+        req.user = rows[0] ? publicUser(rows[0]) : null;
       }
     }
     next();
@@ -42,6 +55,12 @@ export function requireUser(req, _res, next) {
 
 export function requireLegal(req, _res, next) {
   if (req.user?.acceptedLegalVersion !== LEGAL_VERSION) return next(new HttpError(403, 'Please accept the current Terms and Privacy Policy before continuing.'));
+  next();
+}
+
+export function requireOperator(req, _res, next) {
+  if (!req.user) return next(new HttpError(401, 'Log in to continue.'));
+  if (!isOperator(req.user)) return next(new HttpError(403, 'Operator access is required.'));
   next();
 }
 
@@ -65,7 +84,7 @@ export function authRoutes(app) {
         VALUES ($1,$2,$3,$4,clock_timestamp()) RETURNING id,name,email,accepted_legal_version AS "acceptedLegalVersion"`,
         [name, email, hash, LEGAL_VERSION]);
       res.cookie(cookieName, await startSession(rows[0]), { ...cookieOptions, maxAge: 7 * 86400_000 });
-      res.status(201).json({ user: rows[0] });
+      res.status(201).json({ user: publicUser(rows[0]) });
     } catch (error) { next(error); }
   });
 
@@ -77,7 +96,7 @@ export function authRoutes(app) {
       const matches = await bcrypt.compare(String(req.body.password ?? ''), user?.password_hash || dummyHash);
       if (!user || !matches) throw new HttpError(401, 'Invalid email or password.');
       res.cookie(cookieName, await startSession(user), { ...cookieOptions, maxAge: 7 * 86400_000 });
-      res.json({ user: { id: user.id, name: user.name, email: user.email, acceptedLegalVersion: user.acceptedLegalVersion } });
+      res.json({ user: publicUser(user) });
     } catch (error) { next(error); }
   });
 
@@ -99,7 +118,7 @@ export function authRoutes(app) {
       verifyLegalAcceptance(req.body);
       const { rows } = await pool.query(`UPDATE users SET accepted_legal_version=$2,accepted_legal_at=clock_timestamp()
         WHERE id=$1 RETURNING id,name,email,accepted_legal_version AS "acceptedLegalVersion"`, [req.user.id, LEGAL_VERSION]);
-      res.json({ user: rows[0] });
+      res.json({ user: publicUser(rows[0]) });
     } catch (error) { next(error); }
   });
   app.get('/api/auth/me', (req, res) => res.json({ user: req.user || null }));

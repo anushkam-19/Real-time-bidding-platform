@@ -115,6 +115,31 @@ test('image uploads validate file bytes and are served from this origin', { skip
   assert.equal(rejected.status, 400);
 });
 
+test('operator account overview is private and tracks successful sign-ins', { skip: !safeTestDb }, async () => {
+  assert.equal((await request('/operator/users')).status, 401);
+  assert.equal((await request('/operator/users', 'GET', undefined, sellerCookie)).status, 403);
+  process.env.OPERATOR_USER_ID = String(sellerId);
+  try {
+    assert.equal((await request('/operator/users', 'GET', undefined, benCookie)).status, 403);
+    const overview = await request('/operator/users', 'GET', undefined, sellerCookie);
+    assert.equal(overview.status, 200);
+    assert.equal(overview.data.total, 3);
+    const seller = overview.data.users.find(user => String(user.id) === String(sellerId));
+    assert.equal(seller.email, 'seller@test.example');
+    assert.ok(seller.lastLoginAt);
+    assert.equal(seller.validSessionCount, 1);
+    const again = await request('/auth/login', 'POST', { email: 'seller@test.example', password: 'Password123!' });
+    assert.equal(again.status, 200);
+    assert.equal(again.data.user.isOperator, true);
+    const updated = await request('/operator/users', 'GET', undefined, sellerCookie);
+    const updatedSeller = updated.data.users.find(user => String(user.id) === String(sellerId));
+    assert.equal(updatedSeller.validSessionCount, 2);
+    assert.ok(new Date(updatedSeller.lastLoginAt) >= new Date(seller.lastLoginAt));
+    assert.equal((await request('/operator/users?page=bad', 'GET', undefined, sellerCookie)).status, 400);
+    assert.equal((await request('/auth/logout', 'POST', undefined, again.cookie)).status, 204);
+  } finally { delete process.env.OPERATOR_USER_ID; }
+});
+
 test('near-simultaneous bids serialize against the auction row', { skip: !safeTestDb }, async () => {
   const id = await createAuction();
   const [one, two] = await Promise.all([bid(id, '10.00', benCookie), bid(id, '10.00', caraCookie)]);
